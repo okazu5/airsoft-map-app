@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CODE PLAY Tactical Map Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <h1>CODE PLAY Tactical Map Lab</h1>
+        <p>競技系サバゲーのマップ分析・配置・射線確認・攻略メモ</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="newProjectBtn" class="primary">新規マップ</button>
+        <button id="saveProjectBtn">保存</button>
+        <button id="exportProjectBtn">書き出し</button>
+        <label class="file-button">
+          読み込み
+          <input type="file" id="importProjectInput" accept="application/json" />
+        </label>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="panel sidebar">
+        <section>
+          <h2>マップ一覧</h2>
+          <div id="projectList" class="project-list empty">まだマップがありません</div>
+        </section>
+
+        <section>
+          <h2>配置ツール</h2>
+          <div class="tool-grid">
+            <button data-tool="select" class="tool active">選択</button>
+            <button data-tool="playerA" class="tool">味方配置</button>
+            <button data-tool="playerB" class="tool">敵配置</button>
+            <button data-tool="line" class="tool">射線</button>
+            <button data-tool="weak" class="tool">弱点</button>
+            <button data-tool="erase" class="tool">削除</button>
+          </div>
+          <div class="inline-form compact">
+            <label>人数プリセット
+              <select id="presetSelect">
+                <option value="1">1on1</option>
+                <option value="2">2on2</option>
+                <option value="3">3on3</option>
+                <option value="4">4on4</option>
+                <option value="5">5on5</option>
+              </select>
+            </label>
+            <button id="applyPresetBtn">反映</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>表示</h2>
+          <label class="toggle"><input type="checkbox" id="togglePlayers" checked />プレーヤー表示</label>
+          <label class="toggle"><input type="checkbox" id="toggleLines" checked />射線表示</label>
+          <label class="toggle"><input type="checkbox" id="toggleWeaks" checked />弱点表示</label>
+        </section>
+
+        <section>
+          <h2>メモ</h2>
+          <textarea id="analysisNotes" placeholder="このマップの重要ポイント、相手の癖、勝ち筋など"></textarea>
+        </section>
+      </aside>
+
+      <section class="center-stage panel">
+        <div class="canvas-topbar">
+          <div>
+            <strong id="currentProjectName">未選択</strong>
+            <span id="projectMeta">マップを作成して始める</span>
+          </div>
+          <div class="canvas-actions">
+            <button id="clearLinesBtn">射線削除</button>
+            <button id="clearWeaksBtn">弱点削除</button>
+            <button id="resetPlayersBtn">配置リセット</button>
+          </div>
+        </div>
+
+        <div id="boardWrap" class="board-wrap empty">
+          <img id="mapImage" alt="map" />
+          <svg id="overlaySvg" class="overlay"></svg>
+          <div id="playerLayer" class="player-layer"></div>
+          <div class="empty-state" id="boardEmptyState">
+            <p>「新規マップ」から2Dマップ画像を取り込んで始めてね</p>
+          </div>
+        </div>
+
+        <div class="board-help">
+          <p>使い方：味方/敵配置 → ドラッグで位置調整 → 射線/弱点を追加 → AI欄で相談</p>
+        </div>
+      </section>
+
+      <aside class="panel ai-panel">
+        <section>
+          <h2>AI攻略アシスタント</h2>
+          <p class="muted">この試作版はブラウザ内で動く「戦術アシスタント」。会話履歴・メモ・カスタムプロンプトを保存して、次回以降の提案に反映する。</p>
+          <div id="chatLog" class="chat-log"></div>
+          <textarea id="chatInput" placeholder="例：この配置だと左側の射線が薄い？ 相手が前ブレイク早い時の対策は？"></textarea>
+          <div class="chat-actions">
+            <button id="sendChatBtn" class="primary">送信</button>
+            <button id="clearChatBtn">会話クリア</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>拡張プロンプト</h2>
+          <textarea id="customPrompt" placeholder="例：相手が速攻型なら初動3秒を重視して提案する、など"></textarea>
+          <button id="savePromptBtn">保存して反映</button>
+        </section>
+
+        <section>
+          <h2>現状の制約</h2>
+          <ul class="constraints">
+            <li>この版は外部AI APIなしで動作</li>
+            <li>“学習”は会話履歴・メモ・カスタムルールの蓄積</li>
+            <li>本格AI連携は後からAPI接続で拡張できる</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="newProjectDialog">
+    <form method="dialog" class="dialog-form" id="newProjectForm">
+      <h2>新規マップ作成</h2>
+      <label>マップ名
+        <input type="text" id="projectNameInput" placeholder="例：UAB倉庫A / 2バリ左強マップ" required />
+      </label>
+      <label>マップ画像
+        <input type="file" id="mapImageInput" accept="image/*" required />
+      </label>
+      <label>1辺の基準サイズ（cm）
+        <input type="number" id="mapUnitInput" min="1" step="1" value="50" />
+      </label>
+      <menu>
+        <button value="cancel">キャンセル</button>
+        <button value="default" class="primary" id="createProjectConfirmBtn">作成</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <template id="playerTemplate">
+    <div class="player" draggable="false">
+      <span class="label"></span>
+    </div>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
